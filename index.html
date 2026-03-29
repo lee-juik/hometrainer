@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>홈트레이닝 예약</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-white">
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState } = React;
+
+const ADMIN_PASSWORD = "1234";
+
+const DUMMY = [
+  { id:1, name:"홍길동", contact:"010-1234-5678", date:"2026-04-01", time:"10:00", address:"서울 강남구 테헤란로 123", note:"어깨 재활 위주로", status:"확정" },
+  { id:2, name:"이영희", contact:"010-9876-5432", date:"2026-04-02", time:"19:00", address:"서울 마포구 합정동 456", note:"", status:"대기중" },
+  { id:3, name:"박민수", contact:"010-5555-4444", date:"2026-04-03", time:"07:00", address:"서울 송파구 잠실동 789", note:"다이어트 목적", status:"대기중" },
+];
+
+const STATUS_COLOR = {
+  "대기중": "bg-yellow-100 text-yellow-700",
+  "확정": "bg-green-100 text-green-700",
+  "취소": "bg-red-100 text-red-500",
+};
+
+function App() {
+  const [page, setPage] = useState("main");
+  const [adminOk, setAdminOk] = useState(false);
+  const [adminPw, setAdminPw] = useState("");
+  const [adminErr, setAdminErr] = useState("");
+  const [reservations, setReservations] = useState(DUMMY);
+  const [form, setForm] = useState({ name:"", contact:"", address:"", date:"", time:"", note:"" });
+  const [done, setDone] = useState(false);
+  const [modal, setModal] = useState(false);
+
+  const isNight = t => t && parseInt(t) >= 18;
+
+  const handleBook = e => {
+    e.preventDefault();
+    setReservations([...reservations, { ...form, id: Date.now(), status:"대기중" }]);
+    setDone(true);
+  };
+
+  const setStatus = (id, s) => setReservations(reservations.map(r => r.id===id ? {...r, status:s} : r));
+
+  const resetBook = () => { setPage("main"); setDone(false); setForm({ name:"", contact:"", address:"", date:"", time:"", note:"" }); };
+
+  // 준비중 모달
+  if (modal) return (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setModal(false)}>
+      <div className="bg-white rounded-2xl p-8 text-center shadow-xl w-full max-w-xs" onClick={e=>e.stopPropagation()}>
+        <div className="text-4xl mb-3">🔧</div>
+        <h3 className="text-lg font-bold text-gray-800 mb-2">준비 중입니다</h3>
+        <p className="text-gray-400 text-sm mb-6">곧 서비스될 예정입니다.</p>
+        <button onClick={() => setModal(false)} className="bg-blue-500 text-white px-8 py-2.5 rounded-xl text-sm font-medium">확인</button>
+      </div>
+    </div>
+  );
+
+  // 관리자 로그인
+  if (page === "admin" && !adminOk) return (
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow p-8 w-full max-w-sm">
+        <button onClick={() => setPage("main")} className="text-gray-400 text-sm mb-5 flex items-center gap-1">← 돌아가기</button>
+        <h2 className="text-xl font-bold text-gray-800 mb-6">관리자 로그인</h2>
+        <input type="password" placeholder="비밀번호"
+          className="w-full border border-gray-200 rounded-xl px-4 py-3 mb-3 text-sm outline-none focus:ring-2 focus:ring-blue-300"
+          value={adminPw} onChange={e => setAdminPw(e.target.value)}
+          onKeyDown={e => { if(e.key==="Enter") adminPw===ADMIN_PASSWORD ? (setAdminOk(true), setAdminErr("")) : setAdminErr("비밀번호가 틀렸습니다."); }}
+        />
+        {adminErr && <p className="text-red-400 text-xs mb-3">{adminErr}</p>}
+        <button onClick={() => adminPw===ADMIN_PASSWORD ? (setAdminOk(true), setAdminErr("")) : setAdminErr("비밀번호가 틀렸습니다.")}
+          className="w-full bg-blue-500 hover:bg-blue-600 text-white py-3 rounded-xl font-medium text-sm transition-colors">
+          로그인
+        </button>
+      </div>
+    </div>
+  );
+
+  // 관리자 대시보드
+  if (page === "admin" && adminOk) return (
+    <div className="min-h-screen bg-gray-50 p-4">
+      <div className="max-w-3xl mx-auto">
+        <div className="flex items-center justify-between mb-6">
+          <h1 className="text-xl font-bold text-gray-800">📋 관리자 대시보드</h1>
+          <div className="flex gap-2">
+            <button onClick={() => setModal(true)} className="text-xs bg-gray-100 text-gray-500 px-3 py-2 rounded-lg">+ 트레이너 추가</button>
+            <button onClick={() => { setPage("main"); setAdminOk(false); setAdminPw(""); }} className="text-xs bg-red-50 text-red-400 px-3 py-2 rounded-lg">로그아웃</button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-3 mb-6">
+          {[
+            { label:"전체", value: reservations.length, color:"text-blue-500" },
+            { label:"대기중", value: reservations.filter(r=>r.status==="대기중").length, color:"text-yellow-500" },
+            { label:"확정", value: reservations.filter(r=>r.status==="확정").length, color:"text-green-500" },
+          ].map(s => (
+            <div key={s.label} className="bg-white rounded-xl p-4 text-center shadow-sm">
+              <div className={`text-2xl font-bold ${s.color}`}>{s.value}</div>
+              <div className="text-xs text-gray-400 mt-1">{s.label}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-100">
+            <span className="font-semibold text-gray-700 text-sm">예약 목록</span>
+          </div>
+          {reservations.length === 0
+            ? <div className="py-12 text-center text-gray-300 text-sm">예약 없음</div>
+            : reservations.map(r => (
+              <div key={r.id} className="px-5 py-4 border-b border-gray-50 last:border-0">
+                <div className="flex items-start gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-semibold text-gray-800 text-sm">{r.name}</span>
+                      <span className="text-gray-400 text-xs">{r.contact}</span>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLOR[r.status]}`}>{r.status}</span>
+                    </div>
+                    <div className="text-xs text-gray-500 mt-0.5">
+                      {r.date} {r.time} {isNight(r.time) && <span className="text-orange-400">야간</span>}
+                    </div>
+                    <div className="text-xs text-gray-400 truncate">{r.address}</div>
+                    {r.note && <div className="text-xs text-blue-400 mt-0.5 italic">"{r.note}"</div>}
+                  </div>
+                  <div className="flex gap-1 flex-shrink-0 flex-wrap justify-end">
+                    {["대기중","확정","취소"].map(s => (
+                      <button key={s} onClick={() => setStatus(r.id, s)}
+                        className={`text-xs px-2 py-1 rounded-lg border transition-all ${r.status===s ? "border-blue-400 text-blue-500 bg-blue-50" : "border-gray-100 text-gray-400 hover:border-gray-300"}`}>
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+  );
+
+  // 예약 폼
+  if (page === "book") return (
+    <div className="min-h-screen bg-gray-50 p-4">
+      <div className="max-w-lg mx-auto">
+        <button onClick={resetBook} className="text-gray-400 text-sm mb-5">← 돌아가기</button>
+
+        {done ? (
+          <div className="bg-white rounded-2xl shadow-sm p-8 text-center">
+            <div className="text-6xl mb-4">🎉</div>
+            <h2 className="text-xl font-bold text-gray-800 mb-2">예약 신청 완료!</h2>
+            <p className="text-gray-400 text-sm mb-5">확인 후 빠르게 연락드리겠습니다.</p>
+            <div className="bg-blue-50 rounded-xl p-4 text-left text-sm space-y-2 mb-6">
+              <div className="flex gap-2"><span className="text-gray-400 w-10">이름</span><span className="font-medium text-gray-700">{form.name}</span></div>
+              <div className="flex gap-2"><span className="text-gray-400 w-10">날짜</span><span className="font-medium text-gray-700">{form.date} {form.time}</span></div>
+              <div className="flex gap-2"><span className="text-gray-400 w-10">주소</span><span className="font-medium text-gray-700">{form.address}</span></div>
+              <div className="flex gap-2"><span className="text-gray-400 w-10">요금</span><span className="font-medium text-gray-700">{isNight(form.time) ? "7만원 (야간)" : "5만원"} + 교통비 2만원</span></div>
+            </div>
+            <button onClick={resetBook} className="bg-blue-500 text-white px-8 py-3 rounded-xl font-medium">메인으로</button>
+          </div>
+        ) : (
+          <div className="bg-white rounded-2xl shadow-sm p-6">
+            <h2 className="text-xl font-bold text-gray-800 mb-1">방문 PT 예약</h2>
+            <p className="text-gray-400 text-sm mb-6">빠르게 확인 후 연락드립니다 😊</p>
+
+            <form onSubmit={handleBook} className="space-y-4">
+              {[
+                {label:"이름", key:"name", type:"text", ph:"홍길동"},
+                {label:"연락처", key:"contact", type:"tel", ph:"010-0000-0000"},
+                {label:"주소", key:"address", type:"text", ph:"방문 받으실 주소"},
+              ].map(f => (
+                <div key={f.key}>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{f.label}</label>
+                  <input type={f.type} placeholder={f.ph} required
+                    className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-blue-200"
+                    value={form[f.key]} onChange={e => setForm({...form, [f.key]: e.target.value})} />
+                </div>
+              ))}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">날짜</label>
+                  <input type="date" required
+                    className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-blue-200"
+                    value={form.date} onChange={e => setForm({...form, date: e.target.value})} />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">시간</label>
+                  <select required
+                    className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-blue-200 bg-white"
+                    value={form.time} onChange={e => setForm({...form, time: e.target.value})}>
+                    <option value="">선택</option>
+                    {["06:00","07:00","08:00","09:00","10:00","11:00","13:00","14:00","15:00","16:00","17:00","18:00","19:00","20:00","21:00"].map(t=>(
+                      <option key={t} value={t}>{t} {parseInt(t)>=18?"🌙":""}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {form.time && (
+                <div className={`text-xs rounded-xl px-4 py-3 ${isNight(form.time) ? "bg-orange-50 text-orange-600" : "bg-blue-50 text-blue-600"}`}>
+                  {isNight(form.time) ? "🌙 야간 요금 적용 (7만원/회 + 교통비 2만원)" : "☀️ 기본 요금 적용 (5만원/회 + 교통비 2만원)"}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">요청사항 <span className="text-gray-300 font-normal">(선택)</span></label>
+                <textarea placeholder="부상 이력, 운동 목적, 특이사항..."
+                  className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-blue-200 resize-none h-20"
+                  value={form.note} onChange={e => setForm({...form, note: e.target.value})} />
+              </div>
+
+              <button type="submit" className="w-full bg-blue-500 hover:bg-blue-600 active:scale-95 text-white py-4 rounded-2xl font-bold text-base transition-all shadow-lg shadow-blue-100">
+                예약 신청하기
+              </button>
+            </form>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  // 메인 페이지
+  return (
+    <div className="min-h-screen bg-white">
+      {/* 헤더 */}
+      <header className="bg-white border-b border-gray-100 sticky top-0 z-10">
+        <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-xl">💪</span>
+            <span className="font-bold text-gray-800 text-sm">홈트레이닝</span>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={() => setModal(true)} className="text-sm text-gray-500 border border-gray-200 px-3 py-1.5 rounded-lg">로그인</button>
+            <button onClick={() => setModal(true)} className="text-sm text-white bg-blue-500 px-3 py-1.5 rounded-lg">회원가입</button>
+          </div>
+        </div>
+      </header>
+
+      {/* 히어로 */}
+      <section className="bg-gradient-to-br from-blue-50 via-indigo-50 to-white px-4 py-14 text-center">
+        <div className="max-w-lg mx-auto">
+          <span className="inline-block bg-blue-100 text-blue-600 text-xs font-semibold px-3 py-1 rounded-full mb-5">서울 전 지역 방문 PT</span>
+          <h1 className="text-3xl font-black text-gray-900 leading-tight mb-4">
+            집에서 만나는<br />
+            <span className="text-blue-500">1:1 맞춤 트레이닝</span>
+          </h1>
+          <p className="text-gray-500 text-sm mb-8 leading-relaxed">
+            헬스장 없이도 OK.<br />트레이너가 직접 찾아갑니다.
+          </p>
+          <button onClick={() => setPage("book")}
+            className="bg-blue-500 hover:bg-blue-600 active:scale-95 text-white px-10 py-4 rounded-2xl font-bold text-lg shadow-xl shadow-blue-200 transition-all">
+            지금 예약하기 →
+          </button>
+        </div>
+      </section>
+
+      {/* 트레이너 카드 */}
+      <section className="max-w-lg mx-auto px-4 py-10">
+        <h2 className="text-lg font-bold text-gray-800 mb-5 text-center">트레이너 소개</h2>
+        <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm flex gap-4 items-start">
+          <div className="w-16 h-16 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-2xl flex items-center justify-center text-2xl flex-shrink-0">🏋️</div>
+          <div>
+            <h3 className="font-bold text-gray-800">김트레이너</h3>
+            <div className="flex flex-wrap gap-1.5 mt-1 mb-2">
+              {["경력 5년","방문PT 전문","재활운동","체형교정"].map(t=>(
+                <span key={t} className="bg-blue-50 text-blue-600 text-xs px-2 py-0.5 rounded-full">{t}</span>
+              ))}
+            </div>
+            <p className="text-gray-500 text-sm leading-relaxed">생활체육지도사 자격 보유. 다이어트·체형교정·재활까지 목적에 맞는 1:1 맞춤 프로그램 제공.</p>
+          </div>
+        </div>
+      </section>
+
+      {/* 요금표 */}
+      <section className="max-w-lg mx-auto px-4 pb-8">
+        <h2 className="text-lg font-bold text-gray-800 mb-4 text-center">서비스 요금</h2>
+        <div className="space-y-3">
+          <div className="bg-blue-50 rounded-2xl p-5 flex items-center justify-between">
+            <div>
+              <div className="font-semibold text-gray-800">기본 PT</div>
+              <div className="text-xs text-gray-400 mt-0.5">오전 ~ 17시</div>
+            </div>
+            <div className="text-2xl font-black text-blue-600">5만원<span className="text-sm font-normal text-gray-400">/회</span></div>
+          </div>
+          <div className="bg-orange-50 rounded-2xl p-5 flex items-center justify-between">
+            <div>
+              <div className="font-semibold text-gray-800">야간 PT 🌙</div>
+              <div className="text-xs text-gray-400 mt-0.5">18시 이후</div>
+            </div>
+            <div className="text-2xl font-black text-orange-500">7만원<span className="text-sm font-normal text-gray-400">/회</span></div>
+          </div>
+          <div className="bg-gray-50 rounded-2xl p-5 flex items-center justify-between">
+            <div>
+              <div className="font-semibold text-gray-800">교통비</div>
+              <div className="text-xs text-gray-400 mt-0.5">서울 전 지역</div>
+            </div>
+            <div className="text-2xl font-black text-gray-600">2만원</div>
+          </div>
+        </div>
+        <div className="mt-3 bg-yellow-50 border border-yellow-100 rounded-xl px-4 py-3 text-xs text-yellow-700">
+          💡 10회 이상 패키지 구매 시 교통비 무료 · 첫 방문 상담 무료
+        </div>
+      </section>
+
+      {/* 하단 CTA */}
+      <section className="max-w-lg mx-auto px-4 pb-6">
+        <button onClick={() => setPage("book")} className="w-full bg-blue-500 hover:bg-blue-600 active:scale-95 text-white py-4 rounded-2xl font-bold text-base shadow-lg shadow-blue-100 transition-all">
+          📅 예약하기
+        </button>
+        <button onClick={() => setModal(true)} className="w-full mt-3 border-2 border-gray-100 text-gray-400 py-3.5 rounded-2xl font-medium text-sm">
+          💳 결제 안내
+        </button>
+      </section>
+
+      <div className="text-center pb-10">
+        <button onClick={() => setPage("admin")} className="text-xs text-gray-200 hover:text-gray-400">관리자</button>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
